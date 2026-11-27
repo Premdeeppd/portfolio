@@ -3,11 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/content-index.mjs",
     "dev": "next dev --webpack",
+    "prebuild": "node scripts/content-index.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "sync": "node scripts/notion-sync.js"
+    "sync": "node scripts/notion-sync.js",
+    "sync:dry": "node scripts/notion-sync.js --dry-run",
+    "content:index": "node scripts/content-index.mjs",
+    "content:check": "node scripts/content-index.mjs --check",
+    "test:content": "node --test scripts/content.test.mjs"
   },
   "dependencies": {
     "@fontsource/outfit": "^5.2.8",

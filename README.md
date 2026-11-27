@@ -70,10 +70,14 @@ Content is authored directly in Notion databases and synchronized into local Mar
 
 | Command | Description |
 | :--- | :--- |
-| `npm run dev` | Starts the Next.js development server. |
-| `npm run build` | Builds the application for production deployment. |
+| `npm run dev` | Rebuilds `content/index.json`, then starts the Next.js development server. |
+| `npm run build` | Checks the content and rebuilds `content/index.json`, then builds for production. A content problem fails the build. |
 | `npm run start` | Launches the built production server locally. |
 | `npm run sync` | Runs `scripts/notion-sync.js` to sync content from Notion. |
+| `npm run sync:dry` | Reads Notion and prints what the sync would change, without writing anything. |
+| `npm run content:index` | Checks the content and rebuilds `content/index.json` from the Markdown files. |
+| `npm run content:check` | Checks the content and fails if `content/index.json` is out of date. |
+| `npm run test:content` | Tests the content index and the sync's ownership rules. |
 | `npm run lint` | Executes ESLint to check for code quality issues. |
 
 ---
@@ -86,3 +90,9 @@ To connect your own Notion databases:
 2. Create Notion databases for **Articles** and **Notes**, and share both databases with your integration connection.
 3. Set `NOTION_ARTICLES_PARENT_ID` and `NOTION_NOTES_PARENT_ID` to your respective Notion database IDs (found in the database page URL).
 4. Run `npm run sync` to populate `content/articles` and `content/notes`.
+
+### Posts written outside Notion
+
+`content/index.json` is built from the Markdown files themselves (`scripts/content-index.mjs`), so every file in `content/articles` and `content/notes` is listed, whether the sync wrote it or not. To add a post by hand, put `content/articles/<slug>.md` in place with `title`, `slug`, `description`, `featured` and `source: "local"` in its front matter, and any images under `public/content-images/articles/`.
+
+The sync stamps the Notion page id (`notionId`) into every file it writes, and it only overwrites or deletes a file it owns. It never touches a file marked `source: "local"`; if a Notion page's slug matches a local post, that page isn't synced and the sync exits with an error naming both. A page that fails to download keeps its previous file, and the sync reports it and exits with an error at the end.

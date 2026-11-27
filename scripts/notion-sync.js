@@ -2,9 +2,10 @@ import { Client } from "@notionhq/client";
 import { NotionToMarkdown } from "notion-to-md";
 import fs from "fs";
 import path from "path";
-import https from "https";
 import dotenv from "dotenv";
 import { fileURLToPath } from "url";
+import { canSyncDelete, canSyncWrite, filesShowingImage, readContentFile } from "./content-files.mjs";
+import { buildIndex, writeIndex } from "./content-index.mjs";
 
 dotenv.config();
 
@@ -24,9 +25,11 @@ if (!token) {
 const notion = token ? new Client({ auth: token }) : null;
 const n2m = notion ? new NotionToMarkdown({ notionClient: notion }) : null;
 
-// Parse command line arguments for --force or --clean
+// --force (or --clean) ignores the cache and renders every page again.
+// --dry-run reads Notion and prints what would change, without writing anything.
 const args = process.argv.slice(2);
 const forceSync = args.includes("--force") || args.includes("--clean");
+const dryRun = args.includes("--dry-run");
 
 const cachePath = path.join(projectRoot, "content", ".sync-cache.json");
 
@@ -39,6 +42,9 @@ if (fs.existsSync(cachePath) && !forceSync) {
   }
 }
 
+// Pages that couldn't be synced. Each keeps its previous files, and the sync exits with an error at the end.
+const failures = [];
+
 // Helper to slugify titles
 function slugify(text) {
   return text
@@ -50,24 +56,77 @@ function slugify(text) {
     .replace(/\-\-+/g, "-"); // Replace multiple - with single -
 }
 
-// Download image helper
-function downloadImage(url, destPath) {
-  return new Promise((resolve, reject) => {
-    const file = fs.createWriteStream(destPath);
-    https.get(url, (response) => {
-      if (response.statusCode !== 200) {
-        reject(new Error(`Failed to download image: ${response.statusCode}`));
-        return;
-      }
-      response.pipe(file);
-      file.on("finish", () => {
-        file.close(resolve);
-      });
-    }).on("error", (err) => {
-      fs.unlink(destPath, () => {});
-      reject(err);
-    });
-  });
+const rel = (file) => path.relative(projectRoot, file);
+
+// Writes through a temporary file, so a crash never leaves half a file behind.
+function writeFileAtomic(file, data) {
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, data);
+  fs.renameSync(tmp, file);
+}
+
+function removeFile(file, what) {
+  if (!fs.existsSync(file)) return;
+  if (dryRun) {
+    console.log(`Would delete ${what}: ${rel(file)}`);
+    return;
+  }
+  try {
+    fs.unlinkSync(file);
+    console.log(`Deleted ${what}: ${rel(file)}`);
+  } catch (err) {
+    console.error(`Failed to delete ${what} ${rel(file)}:`, err.message);
+  }
+}
+
+// Deletes the images an old version of a page showed, except those in `keep` and
+// those another content file (other than the files in `except`) still shows.
+function removeImages(imageUrls, keep, except) {
+  for (const imgUrl of imageUrls || []) {
+    if (keep.includes(imgUrl)) continue;
+    const users = filesShowingImage(projectRoot, imgUrl, except);
+    if (users.length) {
+      console.log(`Keeping ${imgUrl}: ${users.map(rel).join(", ")} still shows it.`);
+      continue;
+    }
+    const cleanRelativePath = imgUrl.replace(/^\/content-images\//, "");
+    removeFile(path.join(projectRoot, "public", "content-images", cleanRelativePath), "image");
+  }
+}
+
+// Notion errors that retrying won't fix.
+const PERMANENT_ERRORS = new Set([
+  "object_not_found",
+  "unauthorized",
+  "restricted_resource",
+  "validation_error",
+  "invalid_request",
+  "invalid_request_url",
+  "invalid_json",
+]);
+
+// Runs a Notion or network call, retrying twice with backoff on errors that may pass
+// (rate limits, timeouts, 5xx), so one bad moment doesn't fail the whole sync.
+async function withRetry(what, fn, attempts = 3) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (attempt >= attempts || PERMANENT_ERRORS.has(err && err.code)) throw err;
+      const wait = 1000 * 2 ** (attempt - 1);
+      console.warn(`${what} failed (${(err && (err.code || err.message)) || err}); retrying in ${wait / 1000}s...`);
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+}
+
+// Downloads an image into memory, so nothing is written until every image of a page has arrived.
+async function downloadImage(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${response.status} for an image`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.length === 0) throw new Error("an image download came back empty");
+  return bytes;
 }
 
 // Helper to resolve title from Notion page properties
@@ -105,29 +164,51 @@ function getProperty(properties, name) {
   return null;
 }
 
-// Main page getter that supports both database query and block child page lookup
+// Every result of a paginated Notion endpoint. One call returns at most 100, and a
+// page missing from the list would look deleted to the cleanup in syncType.
+async function collectAll(what, fetchPage) {
+  const results = [];
+  let cursor = null;
+  do {
+    const response = await withRetry(what, () => fetchPage(cursor ? { start_cursor: cursor } : {}));
+    results.push(...response.results);
+    cursor = response.has_more ? response.next_cursor : null;
+  } while (cursor);
+  return results;
+}
+
+const queryDataSource = (id) =>
+  collectAll(`Querying ${id}`, (page) => notion.dataSources.query({ data_source_id: id, ...page }));
+const listChildren = (id) =>
+  collectAll(`Listing the blocks of ${id}`, (page) => notion.blocks.children.list({ block_id: id, ...page }));
+
+function toPage(page) {
+  return {
+    id: page.id,
+    title: getPageTitle(page),
+    properties: page.properties,
+    created_time: page.created_time,
+    last_edited_time: page.last_edited_time,
+  };
+}
+
+// Main page getter that supports both database query and block child page lookup.
+// It returns every page or throws: a partial list would make the missing pages look deleted.
 async function getPages(parentId) {
   if (!notion) throw new Error("Notion client not initialized. Check NOTION_TOKEN.");
-  
+
   let dbError = null;
   try {
     // 1. Try querying directly as a database first
-    const dbResponse = await notion.dataSources.query({ data_source_id: parentId });
-    return dbResponse.results.map((page) => ({
-      id: page.id,
-      title: getPageTitle(page),
-      properties: page.properties,
-      created_time: page.created_time,
-      last_edited_time: page.last_edited_time,
-    }));
+    return (await queryDataSource(parentId)).map(toPage);
   } catch (err) {
     dbError = err;
   }
 
   // 2. Fallback: Fetch child blocks of the parent ID
-  let childrenResponse;
+  let children;
   try {
-    childrenResponse = await notion.blocks.children.list({ block_id: parentId });
+    children = await listChildren(parentId);
   } catch (pageError) {
     throw new Error(
       `Could not access Notion ID "${parentId}".\n` +
@@ -140,19 +221,12 @@ async function getPages(parentId) {
   }
 
   // 3. Scan for inline databases inside the parent page
-  const childDatabases = childrenResponse.results.filter((block) => block.type === "child_database");
+  const childDatabases = children.filter((block) => block.type === "child_database");
   if (childDatabases.length > 0) {
     const dbId = childDatabases[0].id;
     console.log(`Found inline database "${childDatabases[0].child_database.title}" (${dbId}) inside page ${parentId}. Querying database...`);
     try {
-      const dbResponse = await notion.dataSources.query({ data_source_id: dbId });
-      return dbResponse.results.map((page) => ({
-        id: page.id,
-        title: getPageTitle(page),
-        properties: page.properties,
-        created_time: page.created_time,
-        last_edited_time: page.last_edited_time,
-      }));
+      return (await queryDataSource(dbId)).map(toPage);
     } catch (inlineDbErr) {
       throw new Error(
         `Failed to query inline database "${childDatabases[0].child_database.title}" (${dbId}): ${inlineDbErr.message}\n` +
@@ -162,136 +236,104 @@ async function getPages(parentId) {
   }
 
   // 4. Fallback: Treat as a page containing nested sub-pages
-  const childPages = childrenResponse.results.filter((block) => block.type === "child_page");
+  const childPages = children.filter((block) => block.type === "child_page");
   console.log(`Parent ID ${parentId} is not a database. Treating as a page and found ${childPages.length} nested child pages.`);
-  
+
   const pages = [];
   for (const block of childPages) {
     try {
-      const page = await notion.pages.retrieve({ page_id: block.id });
-      pages.push({
-        id: page.id,
-        title: block.child_page.title,
-        properties: page.properties,
-        created_time: page.created_time,
-        last_edited_time: page.last_edited_time,
-      });
+      const page = await withRetry(`Reading child page ${block.id}`, () => notion.pages.retrieve({ page_id: block.id }));
+      pages.push({ ...toPage(page), title: block.child_page.title });
     } catch (e) {
-      console.error(`Error retrieving child page ${block.id}:`, e.message);
+      throw new Error(`Could not read child page ${block.id} (${e.message}). Stopping, so it isn't mistaken for a deleted page.`);
     }
   }
   return pages;
 }
 
+function slugOf(page) {
+  const rawSlug = getProperty(page.properties, "slug") || getProperty(page.properties, "Slug");
+  return rawSlug ? slugify(rawSlug) : slugify(page.title);
+}
+
 async function syncType(type, parentId) {
   if (!parentId) {
     console.log(`No parent ID defined for ${type}, skipping.`);
-    return [];
+    return;
   }
 
   const outputDir = path.join(projectRoot, "content", type);
   const imagesDir = path.join(projectRoot, "public", "content-images", type);
-  
-  fs.mkdirSync(outputDir, { recursive: true });
-  fs.mkdirSync(imagesDir, { recursive: true });
+
+  if (!dryRun) {
+    fs.mkdirSync(outputDir, { recursive: true });
+    fs.mkdirSync(imagesDir, { recursive: true });
+  }
 
   console.log(`Fetching ${type} from Notion...`);
   const pages = await getPages(parentId);
   console.log(`Found ${pages.length} pages/items in ${type}.`);
 
-  const metadataList = [];
-  const currentSyncPageIds = new Set(pages.map(p => p.id));
+  const currentSyncPageIds = new Set(pages.map((p) => p.id));
 
-  // Clean up files for deleted pages of this type
+  // Clean up files for pages removed from Notion. The list above is complete, so a page
+  // missing from it really is gone, and a file is deleted only if that page wrote it.
   for (const pageId of Object.keys(syncCache)) {
     const cachedPage = syncCache[pageId];
-    if (cachedPage.type === type && !currentSyncPageIds.has(pageId)) {
-      console.log(`Page "${cachedPage.title}" (${pageId}) is no longer in Notion. Cleaning up local files...`);
-      const oldFilePath = path.join(outputDir, `${cachedPage.slug}.md`);
-      if (fs.existsSync(oldFilePath)) {
-        try {
-          fs.unlinkSync(oldFilePath);
-          console.log(`Deleted local file: ${oldFilePath}`);
-        } catch (err) {
-          console.error(`Failed to delete local file ${oldFilePath}:`, err.message);
-        }
-      }
-      if (cachedPage.images && Array.isArray(cachedPage.images)) {
-        for (const imgUrl of cachedPage.images) {
-          const cleanRelativePath = imgUrl.replace(/^\/content-images\//, "");
-          const fullImgPath = path.join(projectRoot, "public", "content-images", cleanRelativePath);
-          if (fs.existsSync(fullImgPath)) {
-            try {
-              fs.unlinkSync(fullImgPath);
-              console.log(`Deleted image: ${fullImgPath}`);
-            } catch (err) {
-              console.error(`Failed to delete image ${fullImgPath}:`, err.message);
-            }
-          }
-        }
-      }
-      delete syncCache[pageId];
-    }
+    if (cachedPage.type !== type || currentSyncPageIds.has(pageId)) continue;
+    console.log(`Page "${cachedPage.title}" (${pageId}) is no longer in Notion. Cleaning up its files...`);
+    const oldFilePath = path.join(outputDir, `${cachedPage.slug}.md`);
+    const owned = canSyncDelete(readContentFile(oldFilePath), pageId);
+    if (owned) removeFile(oldFilePath, "file");
+    else if (fs.existsSync(oldFilePath)) console.log(`Keeping ${rel(oldFilePath)}: another page or a local post owns it now.`);
+    removeImages(cachedPage.images, [], owned ? [oldFilePath] : []);
+    delete syncCache[pageId];
+  }
+
+  // Two pages with one slug would write the same file; neither is synced until one is renamed.
+  const pagesBySlug = new Map();
+  for (const page of pages) {
+    const slug = slugOf(page);
+    pagesBySlug.set(slug, [...(pagesBySlug.get(slug) || []), page]);
   }
 
   for (const page of pages) {
+    const label = `${type} "${page.title}" (${page.id})`;
     try {
-      // Determine metadata properties, prioritizing database properties if present
-      const rawSlug = getProperty(page.properties, "slug") || getProperty(page.properties, "Slug");
-      const slug = rawSlug ? slugify(rawSlug) : slugify(page.title);
+      const slug = slugOf(page);
+      if (!slug) throw new Error("its title makes an empty slug; give the page a Slug property");
+      const sharing = pagesBySlug.get(slug);
+      if (sharing.length > 1) {
+        throw new Error(`${sharing.length} Notion pages share the slug "${slug}": ${sharing.map((p) => `"${p.title}"`).join(", ")}`);
+      }
       const outputFilePath = path.join(outputDir, `${slug}.md`);
 
       const cached = syncCache[page.id];
-      const isUnchanged = cached && 
-                          cached.last_edited_time === page.last_edited_time && 
+      const isUnchanged = cached &&
+                          cached.last_edited_time === page.last_edited_time &&
                           cached.slug === slug &&
                           cached.type === type &&
                           fs.existsSync(outputFilePath);
 
       if (isUnchanged) {
         console.log(`Skipping unchanged ${type}: "${page.title}" (using cache).`);
-        metadataList.push({
-          title: cached.title,
-          slug: cached.slug,
-          description: cached.description,
-          featured: cached.featured,
-        });
         continue;
+      }
+
+      // Never write over a local post, or a file another Notion page owns.
+      const allowed = canSyncWrite(readContentFile(outputFilePath), page.id);
+      if (!allowed.ok) {
+        throw new Error(`${rel(outputFilePath)} can't be written: ${allowed.reason}. Give the Notion page another slug.`);
       }
 
       console.log(`Processing ${type}: "${page.title}" (${page.id})...`);
 
-      // If the slug changed, clean up the file and images under the old slug
-      if (cached && cached.slug !== slug) {
-        console.log(`Slug for page "${page.title}" changed from "${cached.slug}" to "${slug}". Cleaning up old files...`);
-        const oldFilePath = path.join(outputDir, `${cached.slug}.md`);
-        if (fs.existsSync(oldFilePath)) {
-          try {
-            fs.unlinkSync(oldFilePath);
-          } catch (e) {
-            console.error(`Failed to delete old file: ${oldFilePath}`, e.message);
-          }
-        }
-        if (cached.images && Array.isArray(cached.images)) {
-          for (const imgUrl of cached.images) {
-            const cleanRelativePath = imgUrl.replace(/^\/content-images\//, "");
-            const fullImgPath = path.join(projectRoot, "public", "content-images", cleanRelativePath);
-            if (fs.existsSync(fullImgPath)) {
-              try {
-                fs.unlinkSync(fullImgPath);
-              } catch (e) {
-                console.error(`Failed to delete old image: ${fullImgPath}`, e.message);
-              }
-            }
-          }
-        }
-      }
-
       const rawDescription = getProperty(page.properties, "description") || getProperty(page.properties, "Description");
-      const featured = getProperty(page.properties, "featured") || getProperty(page.properties, "Featured") || false;
+      const featuredValue = getProperty(page.properties, "featured") || getProperty(page.properties, "Featured") || false;
+      const featured = featuredValue === true || featuredValue === "true";
 
       // Fetch markdown from Notion
-      const mdblocks = await n2m.pageToMarkdown(page.id);
+      const mdblocks = await withRetry(`Reading "${page.title}"`, () => n2m.pageToMarkdown(page.id));
       let markdownContent = n2m.toMarkdownString(mdblocks).parent;
 
       // Extract first callout or paragraph for description if not set in properties
@@ -311,148 +353,80 @@ async function syncType(type, parentId) {
           description = `Personal knowledge reference note on ${page.title}.`;
         }
       }
+      description = description.trim();
 
-      // Download images locally & rewrite URLs
-      const imageRegex = /!\[(.*?)\]\((https?:\/\/.*?)\)/g;
-      let match;
-      let imageIndex = 1;
-      const imagesToDownload = [];
+      // Download every image before writing anything. Notion's image links expire after an
+      // hour, so a page whose images can't all be saved keeps its previous version instead.
+      const imageUrls = [...new Set([...markdownContent.matchAll(/!\[(.*?)\]\((https?:\/\/.*?)\)/g)].map((m) => m[2]))];
+      const images = [];
+      for (const [i, imageUrl] of imageUrls.entries()) {
+        const cleanUrl = imageUrl.split("?")[0];
+        let ext = path.extname(cleanUrl) || ".png";
+        if (![".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"].includes(ext.toLowerCase())) {
+          ext = ".png";
+        }
+        const imageFilename = `${slug}-${i + 1}${ext}`;
+        images.push({
+          imageUrl,
+          file: path.join(imagesDir, imageFilename),
+          relativeUrl: `/content-images/${type}/${imageFilename}`,
+          bytes: dryRun ? null : await withRetry(`Downloading an image of "${page.title}"`, () => downloadImage(imageUrl)),
+        });
+      }
+      for (const image of images) {
+        markdownContent = markdownContent.split(image.imageUrl).join(image.relativeUrl);
+      }
+      const downloadedImages = images.map((image) => image.relativeUrl);
 
-      // Collect all images in the content
-      while ((match = imageRegex.exec(markdownContent)) !== null) {
-        const altText = match[1];
-        const imageUrl = match[2];
-        imagesToDownload.push({ altText, imageUrl });
+      // Front matter values are JSON strings, which YAML reads back exactly. notionId marks the file as this page's.
+      const frontMatter = [
+        "---",
+        `title: ${JSON.stringify(page.title)}`,
+        `slug: ${JSON.stringify(slug)}`,
+        `description: ${JSON.stringify(description)}`,
+        `featured: ${featured}`,
+        `notionId: ${JSON.stringify(page.id)}`,
+        "---",
+        "",
+        "",
+      ].join("\n");
+
+      if (dryRun) {
+        console.log(`Would write ${rel(outputFilePath)}${images.length ? ` and ${images.length} image(s)` : ""}.`);
+      } else {
+        for (const image of images) writeFileAtomic(image.file, image.bytes);
+        writeFileAtomic(outputFilePath, frontMatter + markdownContent);
+        console.log(`Saved Markdown file to ${outputFilePath}`);
       }
 
-      const downloadedImages = [];
-
-      for (const img of imagesToDownload) {
-        try {
-          const cleanUrl = img.imageUrl.split("?")[0];
-          let ext = path.extname(cleanUrl) || ".png";
-          if (![".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"].includes(ext.toLowerCase())) {
-            ext = ".png";
-          }
-          const imageFilename = `${slug}-${imageIndex}${ext}`;
-          const localImagePath = path.join(imagesDir, imageFilename);
-          
-          console.log(`Downloading image for ${slug} to ${localImagePath}...`);
-          await downloadImage(img.imageUrl, localImagePath);
-          
-          const relativeUrl = `/content-images/${type}/${imageFilename}`;
-          markdownContent = markdownContent.replace(img.imageUrl, relativeUrl);
-          downloadedImages.push(relativeUrl);
-          imageIndex++;
-        } catch (imgErr) {
-          console.error(`Error downloading image ${img.imageUrl}:`, imgErr.message);
+      // Now that the new version is in place, remove the file under an old slug and the images it no longer shows.
+      const replaced = [outputFilePath];
+      if (cached && cached.slug !== slug) {
+        const oldFilePath = path.join(outputDir, `${cached.slug}.md`);
+        console.log(`Slug for page "${page.title}" changed from "${cached.slug}" to "${slug}".`);
+        if (canSyncDelete(readContentFile(oldFilePath), page.id)) {
+          removeFile(oldFilePath, "file under the old slug");
+          replaced.push(oldFilePath);
         }
       }
+      if (cached) removeImages(cached.images, downloadedImages, replaced);
 
-      // Clean up unused old images if page was previously synced
-      if (cached && cached.images && Array.isArray(cached.images)) {
-        for (const oldImg of cached.images) {
-          if (!downloadedImages.includes(oldImg)) {
-            const cleanRelativePath = oldImg.replace(/^\/content-images\//, "");
-            const fullImgPath = path.join(projectRoot, "public", "content-images", cleanRelativePath);
-            if (fs.existsSync(fullImgPath)) {
-              try {
-                fs.unlinkSync(fullImgPath);
-                console.log(`Cleaned up unused old image: ${fullImgPath}`);
-              } catch (err) {
-                console.error(`Failed to delete old image ${fullImgPath}:`, err.message);
-              }
-            }
-          }
-        }
+      if (!dryRun) {
+        syncCache[page.id] = {
+          last_edited_time: page.last_edited_time,
+          slug,
+          title: page.title,
+          description,
+          featured,
+          type,
+          images: downloadedImages,
+        };
       }
-
-      // Generate Front Matter
-      const frontMatter = `---
-title: "${page.title.replace(/"/g, '\\"')}"
-slug: "${slug}"
-description: "${description.replace(/"/g, '\\"')}"
-featured: ${featured}
----
-
-`;
-
-      const fullFileContent = frontMatter + markdownContent;
-      
-      fs.writeFileSync(outputFilePath, fullFileContent, "utf-8");
-      console.log(`Saved Markdown file to ${outputFilePath}`);
-
-      // Update cache
-      syncCache[page.id] = {
-        last_edited_time: page.last_edited_time,
-        slug,
-        title: page.title,
-        description,
-        featured,
-        type,
-        images: downloadedImages
-      };
-
-      // Add to index list
-      metadataList.push({
-        title: page.title,
-        slug,
-        description,
-        featured,
-      });
-
     } catch (pageErr) {
-      console.error(`Error syncing page "${page.title}":`, pageErr);
+      console.error(`Could not sync ${label}: ${pageErr.message}`);
+      failures.push(`${label}: ${pageErr.message}`);
     }
   }
-
-  return metadataList;
-}
-
-const CUSTOM_ORDER_KEYS = [
-  "git",
-  "javascript",
-  "typescript",
-  "node",
-  "express",
-  "jwt",
-  "react",
-  "recoil",
-  "next",
-  "mongodb",
-  "sql",
-  "postgresql",
-  "prisma",
-  "aws"
-];
-
-function getCustomOrderIndex(note) {
-  const title = (note.title || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const slug = (note.slug || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  
-  const checkTarget = (target) => {
-    if (target.includes("github") || target.includes("git")) return "git";
-    if (target.includes("javascript")) return "javascript";
-    if (target.includes("typescript")) return "typescript";
-    if (target.includes("nodejs") || target.includes("node")) return "node";
-    if (target.includes("express")) return "express";
-    if (target.includes("jwt") || target.includes("jsonwebtoken") || target.includes("token")) return "jwt";
-    if (target.includes("react")) return "react";
-    if (target.includes("recoil")) return "recoil";
-    if (target.includes("nextjs") || target.includes("next")) return "next";
-    if (target.includes("mongodb") || target.includes("mongo")) return "mongodb";
-    if (target.includes("postgresql") || target.includes("postgres")) return "postgresql";
-    if (target.includes("sql")) return "sql"; // check postgresql first to prevent overlap
-    if (target.includes("prisma")) return "prisma";
-    if (target.includes("aws")) return "aws";
-    return null;
-  };
-
-  const key = checkTarget(title) || checkTarget(slug);
-  if (!key) return Infinity;
-  
-  const index = CUSTOM_ORDER_KEYS.indexOf(key);
-  return index === -1 ? Infinity : index;
 }
 
 async function startSync() {
@@ -461,43 +435,38 @@ async function startSync() {
     process.exit(1);
   }
 
-  console.log("Starting Notion Synchronization...");
-  
+  console.log(`Starting Notion Synchronization${dryRun ? " (dry run: nothing will be written)" : ""}...`);
+
   try {
-    const notes = await syncType("notes", notesParentId);
-    const articles = await syncType("articles", articlesParentId);
-
-    // Sort notes by custom order, fallback to alphabetical
-    notes.sort((a, b) => {
-      const idxA = getCustomOrderIndex(a);
-      const idxB = getCustomOrderIndex(b);
-      if (idxA !== idxB) {
-        return idxA - idxB;
-      }
-      return a.title.localeCompare(b.title);
-    });
-    articles.sort((a, b) => a.title.localeCompare(b.title));
-
-    // Save combined index
-    const indexPath = path.join(projectRoot, "content", "index.json");
-    fs.mkdirSync(path.dirname(indexPath), { recursive: true });
-    
-    fs.writeFileSync(
-      indexPath,
-      JSON.stringify({ notes, articles }, null, 2),
-      "utf-8"
-    );
-    console.log(`Saved index JSON file to ${indexPath}`);
-
-    // Save updated cache
-    fs.writeFileSync(cachePath, JSON.stringify(syncCache, null, 2), "utf-8");
-    console.log(`Saved sync cache to ${cachePath}`);
-
-    console.log("Synchronization complete successfully!");
+    await syncType("notes", notesParentId);
+    await syncType("articles", articlesParentId);
   } catch (err) {
     console.error("Notion synchronization failed:", err);
     process.exit(1);
   }
+
+  // The index lists every content file, whoever wrote it, so posts added by hand stay listed.
+  const { index, problems } = buildIndex(projectRoot);
+  const counts = `${index.articles.length} articles, ${index.notes.length} notes`;
+  if (problems.length) {
+    console.error(`Content check failed, so content/index.json was left as it was:\n  ${problems.join("\n  ")}`);
+    failures.push(`the content check found ${problems.length} problem(s), listed above`);
+  } else if (dryRun) {
+    console.log(`Would list ${counts} in content/index.json.`);
+  } else {
+    console.log(`${writeIndex(projectRoot, index) ? "Updated" : "Checked"} content/index.json: ${counts}.`);
+  }
+
+  if (!dryRun) {
+    writeFileAtomic(cachePath, JSON.stringify(syncCache, null, 2));
+    console.log(`Saved sync cache to ${cachePath}`);
+  }
+
+  if (failures.length) {
+    console.error(`\n${failures.length} item(s) were not synced, and each kept its previous files:\n  ${failures.join("\n  ")}`);
+    process.exit(1);
+  }
+  console.log(dryRun ? "Dry run complete: nothing was written." : "Synchronization complete successfully!");
 }
 
 startSync();

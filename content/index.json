@@ -51,7 +51,7 @@
     {
       "title": "Next.js",
       "slug": "next-js",
-      "description": "Building production-ready React applications with server-side rendering, routing, data fetching, and performance optimizations.\n",
+      "description": "Building production-ready React applications with server-side rendering, routing, data fetching, and performance optimizations.",
       "featured": false
     },
     {
@@ -87,7 +87,7 @@
     {
       "title": "CI/CD",
       "slug": "ci-cd-pipeline",
-      "description": "A deep dive into Continuous Integration (CI) and Continuous Deployment/Delivery (CD), covering automated builds, testing, deployment pipelines, GitHub Actions, artifacts, caching, runners, and production-ready CI/CD workflows.\n",
+      "description": "A deep dive into Continuous Integration (CI) and Continuous Deployment/Delivery (CD), covering automated builds, testing, deployment pipelines, GitHub Actions, artifacts, caching, runners, and production-ready CI/CD workflows.",
       "featured": false
     },
     {
@@ -99,7 +99,7 @@
   ],
   "articles": [
     {
-      "title": "\nVercel Under the Hood: Why Framework Auto-Detection Breaks Production Apps",
+      "title": " Vercel Under the Hood: Why Framework Auto-Detection Breaks Production Apps",
       "slug": "vercel-under-the-hood",
       "description": "A technical deep dive into Vercel's request pipeline, vercel.json configurations, and fixing silent build overrides, page refresh 404s, and broken social cards.",
       "featured": true
