@@ -111,9 +111,21 @@
       "featured": true
     },
     {
+      "title": "Cut LLM Token Costs Without Losing Accuracy",
+      "slug": "cut-llm-token-costs-without-losing-accuracy",
+      "description": "Learn how to scope each LLM call's context to its job, price the options with free token counts, and prove accuracy held before you ship.",
+      "featured": false
+    },
+    {
       "title": "DNS Delegation Done Right: Why You Should Not Mix Authoritative Nameservers",
       "slug": "dns-delegation-registrar-vs-dns-provider",
       "description": "A deep dive into DNS delegation, covering how registrars, TLDs, authoritative nameservers, recursive resolvers, caching, and TTLs work.",
+      "featured": false
+    },
+    {
+      "title": "Find the LLM Calls That Are Eating Your Budget",
+      "slug": "per-call-llm-cost-attribution",
+      "description": "Learn what to record for every LLM call and how to show it, so a run's cost points at the call to fix instead of hiding it in a total.",
       "featured": false
     },
     {
@@ -121,6 +133,12 @@
       "slug": "cms-using-notion-node-and-react",
       "description": "Why pay for a headless CMS when you can write in Notion and compile directly to local static assets?",
       "featured": true
+    },
+    {
+      "title": "How to Ship API Changes Without Breaking Old App Versions",
+      "slug": "ship-api-changes-without-breaking-old-app-versions",
+      "description": "Learn which API changes break installed app builds, how to serve old and new builds side by side, and how to force an update without locking anyone out.",
+      "featured": false
     },
     {
       "title": "Rate Limiting: From Simple In-Memory Code to Distributed Production Systems",
