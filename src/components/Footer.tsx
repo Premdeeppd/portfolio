@@ -136,7 +136,7 @@ export default function Footer() {
             />
           </a>
           <a
-            href="https://x.com/Prem_deep_pd"
+            href="https://x.com/premdeeppp"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="X (Twitter) Profile"
