@@ -3,6 +3,8 @@ title: "Javascript"
 slug: "javascript"
 description: "Deep dives into core concepts, asynchronous programming, and how JavaScript works under the hood."
 featured: false
+date: "2026-06-28"
+updated: "2026-07-01"
 ---
 
 

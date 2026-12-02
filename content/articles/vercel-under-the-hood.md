@@ -4,6 +4,8 @@ Vercel Under the Hood: Why Framework Auto-Detection Breaks Production Apps"
 slug: "vercel-under-the-hood"
 description: "A technical deep dive into Vercel's request pipeline, vercel.json configurations, and fixing silent build overrides, page refresh 404s, and broken social cards."
 featured: true
+date: "2026-07-15"
+updated: "2026-07-15"
 ---
 
 

@@ -4,6 +4,8 @@ slug: "ci-cd-pipeline"
 description: "A deep dive into Continuous Integration (CI) and Continuous Deployment/Delivery (CD), covering automated builds, testing, deployment pipelines, GitHub Actions, artifacts, caching, runners, and production-ready CI/CD workflows.
 "
 featured: false
+date: "2026-07-26"
+updated: "2026-07-27"
 ---
 
 - CI/CD stands for Continuous Integration and Continuous Deployment.

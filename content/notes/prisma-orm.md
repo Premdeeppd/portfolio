@@ -3,6 +3,8 @@ title: "Prisma (ORM)"
 slug: "prisma-orm"
 description: "Simplifying database access in Node.js with type-safe queries, schema modeling, migrations, and an intuitive developer experience."
 featured: false
+date: "2026-07-03"
+updated: "2026-07-10"
 ---
 
 

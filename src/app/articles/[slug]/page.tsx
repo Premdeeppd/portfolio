@@ -20,10 +20,27 @@ interface ContentItem {
   slug: string;
   description: string;
   featured: boolean;
+  date: string;
+  updated: string;
+}
+
+// "2026-07-22" as "Jul 22, 2026".
+function formatDay(day: string) {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 function getArticleData(slug: string) {
-  const articles = (contentIndex?.articles || []) as ContentItem[];
+  // A title can carry a stray space or line break from Notion. The index keeps it
+  // (it decides the listing order); titles shown or sent to search engines don't.
+  const articles = ((contentIndex?.articles || []) as ContentItem[]).map((article) => ({
+    ...article,
+    title: article.title.trim(),
+  }));
   const currentArticleMeta = articles.find((a) => a.slug === slug);
 
   if (!currentArticleMeta) {
@@ -120,6 +137,8 @@ export default async function ArticlePage({ params }: PageProps) {
         "description": data.meta.description,
         "url": articleUrl,
         "image": ogImageUrl,
+        "datePublished": data.meta.date,
+        "dateModified": data.meta.updated,
         "author": {
           "@type": "Person",
           "name": "Prem Deep",
@@ -210,6 +229,16 @@ export default async function ArticlePage({ params }: PageProps) {
                 <span className="text-xs font-semibold text-slate-600">ROXC | Turing | IIT Roorkee</span>
               </div>
             </div>
+
+            <p className="mt-5 text-xs font-bold uppercase tracking-wider text-brand-blue/70">
+              Published <time dateTime={data.meta.date}>{formatDay(data.meta.date)}</time>
+              {data.meta.updated !== data.meta.date && (
+                <>
+                  <span className="mx-2 text-brand-blue/40">·</span>
+                  Updated <time dateTime={data.meta.updated}>{formatDay(data.meta.updated)}</time>
+                </>
+              )}
+            </p>
           </div>
         </header>
 

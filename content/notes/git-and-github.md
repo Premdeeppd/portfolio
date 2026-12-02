@@ -3,6 +3,8 @@ title: "Git and Github"
 slug: "git-and-github"
 description: "Version control fundamentals, branching strategies, collaboration workflows, and best practices."
 featured: false
+date: "2026-06-28"
+updated: "2026-07-01"
 ---
 
 

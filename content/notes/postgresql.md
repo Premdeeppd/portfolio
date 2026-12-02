@@ -3,6 +3,8 @@ title: "PostgreSQL"
 slug: "postgresql"
 description: "Integrating PostgreSQL with Node.js to build reliable, performant applications using relational data, transactions, and efficient queries."
 featured: false
+date: "2026-07-02"
+updated: "2026-07-02"
 ---
 
 

@@ -3,6 +3,8 @@ title: "Why Does ENV Exist in a Dockerfile If We Already Have .env?"
 slug: "why-does-env-exist-in-dockerfile"
 description: "Learn the difference between Docker's ENV instruction and a .env file, when to use each, and how to manage environment variables and secrets using Docker best practices."
 featured: false
+date: "2026-07-13"
+updated: "2026-07-13"
 ---
 
 

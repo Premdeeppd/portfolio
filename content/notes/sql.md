@@ -3,6 +3,8 @@ title: "SQL"
 slug: "sql"
 description: "Mastering relational databases through efficient queries, schema design, joins, indexing, and optimization."
 featured: false
+date: "2026-07-02"
+updated: "2026-07-02"
 ---
 
 

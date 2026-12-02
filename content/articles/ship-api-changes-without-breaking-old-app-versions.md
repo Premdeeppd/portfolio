@@ -4,6 +4,8 @@ slug: "ship-api-changes-without-breaking-old-app-versions"
 description: "Learn which API changes break installed app builds, how to serve old and new builds side by side, and how to force an update without locking anyone out."
 featured: false
 source: "local"
+date: "2026-11-27"
+updated: "2026-11-27"
 ---
 
 When you release a web app, everyone gets the new code on their next page load, so an API change and the screen that reads it arrive together. A mobile app breaks that link. The build calling your API is whatever each person installed, and a new one reaches them only after store review, a staged rollout and their own decision to update, which some people never make.

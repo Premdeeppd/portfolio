@@ -3,6 +3,8 @@ title: "Typescript"
 slug: "typescript"
 description: "Building safer, scalable JavaScript applications with static typing and modern language features."
 featured: false
+date: "2026-07-01"
+updated: "2026-07-08"
 ---
 
 

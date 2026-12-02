@@ -3,6 +3,8 @@ title: "Docker"
 slug: "docker"
 description: "Everything a developer needs to understand Docker—from local development environments to production deployments."
 featured: false
+date: "2026-07-15"
+updated: "2026-07-15"
 ---
 
 > 

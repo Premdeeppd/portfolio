@@ -3,6 +3,8 @@ title: "Continuous Evaluation for LLMs: The Missing CI/CD Layer"
 slug: "continuous-evaluation-for-llm"
 description: "A guide on building a production-grade Continuous Evaluation (CE) system for Large Language Models."
 featured: true
+date: "2026-08-08"
+updated: "2026-08-08"
 ---
 
 

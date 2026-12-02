@@ -3,6 +3,8 @@ title: "AWS"
 slug: "aws"
 description: "Learning the core AWS services used to deploy, scale, secure, and operate modern cloud applications."
 featured: false
+date: "2026-07-13"
+updated: "2026-07-13"
 ---
 
 

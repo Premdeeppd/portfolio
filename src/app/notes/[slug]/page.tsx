@@ -20,6 +20,8 @@ interface ContentItem {
   slug: string;
   description: string;
   featured: boolean;
+  date: string;
+  updated: string;
 }
 
 const CUSTOM_ORDER_KEYS = [
@@ -82,7 +84,11 @@ function sortNotes(notesList: ContentItem[]) {
 }
 
 function getNoteData(slug: string) {
-  const notes = sortNotes((contentIndex?.notes || []) as ContentItem[]);
+  // A title can carry a stray space from Notion; titles shown or sent to search engines don't.
+  const notes = sortNotes((contentIndex?.notes || []) as ContentItem[]).map((note) => ({
+    ...note,
+    title: note.title.trim(),
+  }));
   const currentNoteMeta = notes.find((n) => n.slug === slug);
 
   if (!currentNoteMeta) {
@@ -179,6 +185,8 @@ export default async function NotePage({ params }: PageProps) {
         "description": data.meta.description,
         "url": noteUrl,
         "image": ogImageUrl,
+        "datePublished": data.meta.date,
+        "dateModified": data.meta.updated,
         "author": {
           "@type": "Person",
           "name": "Prem Deep",

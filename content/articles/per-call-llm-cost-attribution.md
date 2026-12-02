@@ -4,6 +4,8 @@ slug: "per-call-llm-cost-attribution"
 description: "Learn what to record for every LLM call and how to show it, so a run's cost points at the call to fix instead of hiding it in a total."
 featured: false
 source: "local"
+date: "2026-11-27"
+updated: "2026-11-27"
 ---
 
 You know which model calls a request can make, because they're in your code. What the code can't tell you is what each of them cost on a particular run. That depends on what happened at runtime: how many tokens a document turned into, how long the model thought, and whether a retry, a backup model or a second check ran this time. Record only the request's total, and those details are added together and lost. Record them but show only the total, and they're out of sight when you need them.

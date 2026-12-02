@@ -93,6 +93,14 @@ To connect your own Notion databases:
 
 ### Posts written outside Notion
 
-`content/index.json` is built from the Markdown files themselves (`scripts/content-index.mjs`), so every file in `content/articles` and `content/notes` is listed, whether the sync wrote it or not. To add a post by hand, put `content/articles/<slug>.md` in place with `title`, `slug`, `description`, `featured` and `source: "local"` in its front matter, and any images under `public/content-images/articles/`.
+`content/index.json` is built from the Markdown files themselves (`scripts/content-index.mjs`), so every file in `content/articles` and `content/notes` is listed, whether the sync wrote it or not. To add a post by hand, put `content/articles/<slug>.md` in place with `title`, `slug`, `description`, `featured`, `date` and `source: "local"` in its front matter, and any images under `public/content-images/articles/`.
+
+### Dates
+
+Every post needs `date`, the day it was first published, written `YYYY-MM-DD`. An optional `updated` (same format, no earlier than `date`) is the day of its last real change, and defaults to `date`. The sitemap's `lastmod` and each post's structured data come from these, so change `updated` only when the content changes. The sync keeps a page's `date` and sets `updated` from the page's last edit in Notion; a page synced for the first time is dated that day.
+
+### Redirects
+
+`content/redirects.json` maps old post URLs to where each post lives now, and `next.config.ts` serves every entry as a permanent (308) redirect, so a renamed post keeps the visitors and search ranking of its old URL. The sync adds an entry whenever a page's slug changes, and drops entries that lead to a page deleted from Notion. To rename a local post, add the entry by hand: `"/articles/old-slug": "/articles/new-slug"`. The content check fails if an entry leads to a URL with no post, or if an old URL has a post again.
 
 The sync stamps the Notion page id (`notionId`) into every file it writes, and it only overwrites or deletes a file it owns. It never touches a file marked `source: "local"`; if a Notion page's slug matches a local post, that page isn't synced and the sync exits with an error naming both. A page that fails to download keeps its previous file, and the sync reports it and exits with an error at the end.

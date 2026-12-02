@@ -12,18 +12,15 @@ const outfit = Outfit({
   variable: "--font-outfit",
 });
 
+// Every route inherits these. Nothing here may name one page's URL as canonical:
+// a route that doesn't set its own would then tell search engines it's a copy of
+// that page. Each page sets its own `alternates.canonical`.
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.premdeep.co.in"),
   title: "Prem - Portfolio, articles, and notes",
   description:
     "Product-Minded Engineer focused on building scalable and production-ready, AI applications with experience spanning both engineering and product management.",
   authors: [{ name: "Prem Deep" }],
-  robots: {
-    index: true,
-    follow: true,
-  },
-  alternates: {
-    canonical: "https://www.premdeep.co.in/",
-  },
   openGraph: {
     type: "website",
     url: "https://www.premdeep.co.in/",

@@ -3,6 +3,8 @@ title: "Json Web Token (JWT) "
 slug: "jwt"
 description: "Understanding authentication, authorization, token-based security, and session management."
 featured: false
+date: "2026-06-29"
+updated: "2026-07-24"
 ---
 
 

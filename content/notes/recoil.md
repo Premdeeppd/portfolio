@@ -3,6 +3,8 @@ title: "Recoil"
 slug: "recoil"
 description: "Managing global state in React with atoms, selectors, and predictable state updates."
 featured: false
+date: "2026-06-29"
+updated: "2026-07-01"
 ---
 
 
