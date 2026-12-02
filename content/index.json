@@ -179,12 +179,28 @@
       "updated": "2026-06-29"
     },
     {
+      "title": "How to Send Push Notifications From Postgres Without a Message Queue",
+      "slug": "push-notifications-from-postgres-without-double-sends",
+      "description": "Learn how to send push notifications from rows already in Postgres, with no separate queue, so that a crash or a second worker never sends one twice.",
+      "featured": false,
+      "date": "2026-12-02",
+      "updated": "2026-12-02"
+    },
+    {
       "title": "How to Ship API Changes Without Breaking Old App Versions",
       "slug": "ship-api-changes-without-breaking-old-app-versions",
       "description": "Learn which API changes break installed app builds, how to serve old and new builds side by side, and how to force an update without locking anyone out.",
       "featured": false,
       "date": "2026-11-27",
       "updated": "2026-11-27"
+    },
+    {
+      "title": "My Push Notification Key Could Read Every Production Secret",
+      "slug": "least-privilege-fcm-v1-credentials",
+      "description": "Learn how to check what a Google service account key can really do, and how to give your push service one that sends pushes and little else.",
+      "featured": false,
+      "date": "2026-12-02",
+      "updated": "2026-12-02"
     },
     {
       "title": "Rate Limiting: From Simple In-Memory Code to Distributed Production Systems",
@@ -209,6 +225,14 @@
       "featured": false,
       "date": "2026-07-13",
       "updated": "2026-07-13"
+    },
+    {
+      "title": "Why My Raw Postgres Query Saved Times Five and a Half Hours Ahead",
+      "slug": "postgres-raw-sql-timestamp-time-zone-shift",
+      "description": "Learn why a raw Postgres query can save the wrong time on some servers, and how to find and fix such queries for any time zone.",
+      "featured": false,
+      "date": "2026-12-02",
+      "updated": "2026-12-02"
     }
   ]
 }
