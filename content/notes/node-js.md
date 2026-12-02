@@ -3,6 +3,8 @@ title: "Node.js"
 slug: "node-js"
 description: "Exploring server-side JavaScript, event-driven architecture, streams, and backend development."
 featured: false
+date: "2026-06-29"
+updated: "2026-07-01"
 ---
 
 

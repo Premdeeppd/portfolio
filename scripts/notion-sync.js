@@ -4,8 +4,9 @@ import fs from "fs";
 import path from "path";
 import dotenv from "dotenv";
 import { fileURLToPath } from "url";
-import { canSyncDelete, canSyncWrite, filesShowingImage, readContentFile } from "./content-files.mjs";
+import { canSyncDelete, canSyncWrite, dayOf, filesShowingImage, readContentFile } from "./content-files.mjs";
 import { buildIndex, writeIndex } from "./content-index.mjs";
+import { readRedirects, withRedirect, withoutRedirectsTo, writeRedirects } from "./content-redirects.mjs";
 
 dotenv.config();
 
@@ -41,6 +42,18 @@ if (fs.existsSync(cachePath) && !forceSync) {
     console.warn("Warning: Failed to parse sync cache, starting fresh.", err.message);
   }
 }
+
+// Old post URLs and where they moved (content/redirects.json). A renamed page adds one, so its old URL keeps working.
+let redirects;
+try {
+  redirects = readRedirects(projectRoot);
+} catch (err) {
+  console.error(`content/redirects.json can't be read: ${err.message}`);
+  process.exit(1);
+}
+
+// The day a page is first written, in UTC like Notion's own timestamps.
+const today = new Date().toISOString().slice(0, 10);
 
 // Pages that couldn't be synced. Each keeps its previous files, and the sync exits with an error at the end.
 const failures = [];
@@ -284,8 +297,11 @@ async function syncType(type, parentId) {
     console.log(`Page "${cachedPage.title}" (${pageId}) is no longer in Notion. Cleaning up its files...`);
     const oldFilePath = path.join(outputDir, `${cachedPage.slug}.md`);
     const owned = canSyncDelete(readContentFile(oldFilePath), pageId);
-    if (owned) removeFile(oldFilePath, "file");
-    else if (fs.existsSync(oldFilePath)) console.log(`Keeping ${rel(oldFilePath)}: another page or a local post owns it now.`);
+    if (owned) {
+      removeFile(oldFilePath, "file");
+      // The post is gone, so old URLs that led to it stop redirecting.
+      redirects = withoutRedirectsTo(redirects, `/${type}/${cachedPage.slug}`);
+    } else if (fs.existsSync(oldFilePath)) console.log(`Keeping ${rel(oldFilePath)}: another page or a local post owns it now.`);
     removeImages(cachedPage.images, [], owned ? [oldFilePath] : []);
     delete syncCache[pageId];
   }
@@ -321,7 +337,8 @@ async function syncType(type, parentId) {
       }
 
       // Never write over a local post, or a file another Notion page owns.
-      const allowed = canSyncWrite(readContentFile(outputFilePath), page.id);
+      const existing = readContentFile(outputFilePath);
+      const allowed = canSyncWrite(existing, page.id);
       if (!allowed.ok) {
         throw new Error(`${rel(outputFilePath)} can't be written: ${allowed.reason}. Give the Notion page another slug.`);
       }
@@ -378,6 +395,14 @@ async function syncType(type, parentId) {
       }
       const downloadedImages = images.map((image) => image.relativeUrl);
 
+      // A post keeps the day it was first published, from its file (under the old slug if it was renamed);
+      // a new one is published today. `updated` is the day of Notion's last edit, never before `date`.
+      const oldFile = cached && cached.slug !== slug ? readContentFile(path.join(outputDir, `${cached.slug}.md`)) : null;
+      const earlier = existing || (canSyncDelete(oldFile, page.id) ? oldFile : null);
+      const date = dayOf(earlier && earlier.data.date) || today;
+      const edited = String(page.last_edited_time || "").slice(0, 10);
+      const updated = dayOf(edited) && edited > date ? edited : date;
+
       // Front matter values are JSON strings, which YAML reads back exactly. notionId marks the file as this page's.
       const frontMatter = [
         "---",
@@ -385,6 +410,8 @@ async function syncType(type, parentId) {
         `slug: ${JSON.stringify(slug)}`,
         `description: ${JSON.stringify(description)}`,
         `featured: ${featured}`,
+        `date: ${JSON.stringify(date)}`,
+        `updated: ${JSON.stringify(updated)}`,
         `notionId: ${JSON.stringify(page.id)}`,
         "---",
         "",
@@ -404,9 +431,12 @@ async function syncType(type, parentId) {
       if (cached && cached.slug !== slug) {
         const oldFilePath = path.join(outputDir, `${cached.slug}.md`);
         console.log(`Slug for page "${page.title}" changed from "${cached.slug}" to "${slug}".`);
-        if (canSyncDelete(readContentFile(oldFilePath), page.id)) {
+        // A file that's already gone was this page's too (a run stopped after deleting it).
+        if (!oldFile || canSyncDelete(oldFile, page.id)) {
           removeFile(oldFilePath, "file under the old slug");
           replaced.push(oldFilePath);
+          redirects = withRedirect(redirects, `/${type}/${cached.slug}`, `/${type}/${slug}`);
+          console.log(`${dryRun ? "Would redirect" : "Redirecting"} /${type}/${cached.slug} to /${type}/${slug}.`);
         }
       }
       if (cached) removeImages(cached.images, downloadedImages, replaced);
@@ -444,6 +474,9 @@ async function startSync() {
     console.error("Notion synchronization failed:", err);
     process.exit(1);
   }
+
+  // The redirects go first: the content check below reads them from disk.
+  if (!dryRun && writeRedirects(projectRoot, redirects)) console.log("Updated content/redirects.json.");
 
   // The index lists every content file, whoever wrote it, so posts added by hand stay listed.
   const { index, problems } = buildIndex(projectRoot);

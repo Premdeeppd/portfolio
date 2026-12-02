@@ -4,6 +4,8 @@ slug: "next-js"
 description: "Building production-ready React applications with server-side rendering, routing, data fetching, and performance optimizations.
 "
 featured: false
+date: "2026-07-13"
+updated: "2026-07-13"
 ---
 
 

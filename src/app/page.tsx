@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import HeroDiv from "@/components/HeroDiv";
 import ExperienceDiv from "@/components/ExperienceDiv";
 import ProjectDiv from "@/components/ProjectDiv";
@@ -5,6 +6,13 @@ import ContributionsDiv from "@/components/ContributionsDiv";
 import LearnWithMeDiv from "@/components/LearnWithMeDiv";
 import SocialDiv from "@/components/SocialDiv";
 import SkillDiv from "@/components/SkillDiv";
+
+// The rest of the home page's metadata comes from the root layout.
+export const metadata: Metadata = {
+  alternates: {
+    canonical: "/",
+  },
+};
 
 export default function Home() {
   const jsonLd = {

@@ -1,11 +1,12 @@
-// Tests for the content index and the sync's ownership rules: npm run test:content
+// Tests for the content index, the sync's ownership rules and the redirects: npm run test:content
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { canSyncDelete, canSyncWrite, filesShowingImage, imageRefs, ownerOf, readContentFile } from "./content-files.mjs";
+import { canSyncDelete, canSyncWrite, dayOf, filesShowingImage, imageRefs, ownerOf, readContentFile } from "./content-files.mjs";
 import { buildIndex, main, serializeIndex, writeIndex } from "./content-index.mjs";
+import { readRedirects, withRedirect, withoutRedirectsTo, writeRedirects } from "./content-redirects.mjs";
 
 const fm = (fields, body = "Body text.\n") =>
   `---\n${Object.entries(fields).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join("\n")}\n---\n\n${body}`;
@@ -22,8 +23,9 @@ function site(t, files) {
   return root;
 }
 
-const synced = (slug, title, extra = {}) => fm({ title, slug, description: `About ${title}.`, featured: false, ...extra });
-const local = (slug, title) => fm({ title, slug, description: `About ${title}.`, featured: false, source: "local" });
+const DAY = "2026-01-05";
+const synced = (slug, title, extra = {}) => fm({ title, slug, description: `About ${title}.`, featured: false, date: DAY, ...extra });
+const local = (slug, title) => fm({ title, slug, description: `About ${title}.`, featured: false, source: "local", date: DAY });
 
 test("the index lists local posts beside synced ones, articles by title", (t) => {
   const root = site(t, {
@@ -34,7 +36,14 @@ test("the index lists local posts beside synced ones, articles by title", (t) =>
   const { index, problems } = buildIndex(root);
   assert.deepEqual(problems, []);
   assert.deepEqual(index.articles.map((a) => a.slug), ["apple", "mango", "zebra"]);
-  assert.deepEqual(index.articles[0], { title: "Apple Pie", slug: "apple", description: "About Apple Pie.", featured: false });
+  assert.deepEqual(index.articles[0], {
+    title: "Apple Pie",
+    slug: "apple",
+    description: "About Apple Pie.",
+    featured: false,
+    date: DAY,
+    updated: DAY,
+  });
 });
 
 test("notes keep the learning order before titles", (t) => {
@@ -50,7 +59,7 @@ test("notes keep the learning order before titles", (t) => {
 
 test("descriptions lose stray line breaks, titles keep theirs", (t) => {
   const root = site(t, {
-    "content/articles/x.md": fm({ title: "\nLeading", slug: "x", description: "Ends with a break.\n" }),
+    "content/articles/x.md": fm({ title: "\nLeading", slug: "x", description: "Ends with a break.\n", date: DAY }),
   });
   const [entry] = buildIndex(root).index.articles;
   assert.equal(entry.title, "\nLeading");
@@ -61,7 +70,7 @@ test("the check names bad front matter, a slug that isn't the file name and a mi
   const root = site(t, {
     "content/articles/good.md": synced("good", "Good", {}),
     "content/articles/renamed.md": synced("other-name", "Renamed"),
-    "content/articles/untitled.md": fm({ slug: "untitled", description: "No title." }),
+    "content/articles/untitled.md": fm({ slug: "untitled", description: "No title.", date: DAY }),
     "content/articles/pictures.md": synced("pictures", "Pictures") + "\n![A chart](/content-images/articles/pictures-1.png)\n",
   });
   const { problems } = buildIndex(root);
@@ -69,6 +78,71 @@ test("the check names bad front matter, a slug that isn't the file name and a mi
   assert.match(problems.join("\n"), /renamed\.md: its slug "other-name" doesn't match the file name/);
   assert.match(problems.join("\n"), /untitled\.md: needs a title/);
   assert.match(problems.join("\n"), /pictures\.md: shows \/content-images\/articles\/pictures-1\.png/);
+});
+
+test("a post needs the day it was published, and updated defaults to it", (t) => {
+  const root = site(t, {
+    "content/articles/a.md": synced("a", "A", { updated: "2026-02-01" }),
+    // Unquoted, YAML reads the day as a Date; it comes back as the same day.
+    "content/articles/b.md": "---\ntitle: B\nslug: b\ndescription: About B.\ndate: 2026-01-05\n---\n\nBody.\n",
+    "content/articles/undated.md": fm({ title: "Undated", slug: "undated", description: "No date." }),
+    "content/articles/impossible.md": synced("impossible", "Impossible", { date: "2026-02-30" }),
+    "content/articles/backwards.md": synced("backwards", "Backwards", { updated: "2025-12-31" }),
+  });
+  const { index, problems } = buildIndex(root);
+  assert.deepEqual(
+    index.articles.map(({ slug, date, updated }) => ({ slug, date, updated })),
+    [
+      { slug: "a", date: DAY, updated: "2026-02-01" },
+      { slug: "b", date: DAY, updated: DAY },
+    ],
+  );
+  assert.equal(problems.length, 3);
+  assert.match(problems.join("\n"), /undated\.md: needs a date/);
+  assert.match(problems.join("\n"), /impossible\.md: needs a date/);
+  assert.match(problems.join("\n"), /backwards\.md: updated must be a day .* no earlier than its date/);
+});
+
+test("dayOf keeps real days only", () => {
+  assert.equal(dayOf("2026-07-22"), "2026-07-22");
+  assert.equal(dayOf(new Date("2026-07-22T00:00:00Z")), "2026-07-22");
+  assert.equal(dayOf("2026-7-22"), null);
+  assert.equal(dayOf("2026-07-22T10:00:00Z"), null);
+  assert.equal(dayOf("2026-13-01"), null);
+  assert.equal(dayOf(undefined), null);
+});
+
+test("a rename sends every old URL straight to the post's new one", (t) => {
+  let redirects = withRedirect({}, "/notes/a", "/notes/b");
+  redirects = withRedirect(redirects, "/notes/b", "/notes/c");
+  assert.deepEqual(redirects, { "/notes/a": "/notes/c", "/notes/b": "/notes/c" });
+
+  // Renamed back, /notes/a is a post again, so it stops redirecting.
+  redirects = withRedirect(redirects, "/notes/c", "/notes/a");
+  assert.deepEqual(redirects, { "/notes/b": "/notes/a", "/notes/c": "/notes/a" });
+  assert.deepEqual(withoutRedirectsTo(redirects, "/notes/a"), {});
+
+  const root = site(t, {});
+  fs.mkdirSync(path.join(root, "content"));
+  assert.equal(writeRedirects(root, redirects), true);
+  assert.equal(writeRedirects(root, redirects), false);
+  assert.deepEqual(Object.keys(readRedirects(root)), ["/notes/b", "/notes/c"]);
+});
+
+test("the check catches a redirect that hides a post or leads to none", (t) => {
+  const root = site(t, {
+    "content/notes/a.md": synced("a", "A"),
+    "content/notes/b.md": synced("b", "B"),
+    "content/redirects.json": JSON.stringify({
+      "/notes/old-a": "/notes/a",
+      "/notes/b": "/notes/a",
+      "/notes/old-c": "/notes/c",
+    }),
+  });
+  const { problems } = buildIndex(root);
+  assert.equal(problems.length, 2);
+  assert.match(problems.join("\n"), /\/notes\/b is a post again/);
+  assert.match(problems.join("\n"), /\/notes\/old-c leads to \/notes\/c, which isn't a post/);
 });
 
 test("writeIndex rewrites the index only when it changed, and --check catches a stale one", (t) => {

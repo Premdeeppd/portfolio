@@ -29,7 +29,7 @@ export async function GET(request: Request, { params }: RouteParams) {
       notFound();
     }
     return generateCardResponse({
-      title: note.title,
+      title: note.title.trim(),
       description: note.description,
       category: "Note",
     });
@@ -42,7 +42,7 @@ export async function GET(request: Request, { params }: RouteParams) {
       notFound();
     }
     return generateCardResponse({
-      title: article.title,
+      title: article.title.trim(),
       description: article.description,
       category: "Article",
     });

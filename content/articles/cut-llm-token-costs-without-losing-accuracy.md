@@ -4,6 +4,8 @@ slug: "cut-llm-token-costs-without-losing-accuracy"
 description: "Learn how to scope each LLM call's context to its job, price the options with free token counts, and prove accuracy held before you ship."
 featured: false
 source: "local"
+date: "2026-11-27"
+updated: "2026-11-27"
 ---
 
 If your product makes several model calls for one request, each call probably carries the same large document. A writer reads it, a checker reads it again, and when the checker rejects something, a repair and a second check read it twice more. The bill grows with every call, and most of it pays for input a model has already seen.

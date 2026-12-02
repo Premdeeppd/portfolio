@@ -3,6 +3,8 @@ title: "MongoDB"
 slug: "mongodb"
 description: "Schema design, indexing, queries, aggregation, and performance optimization in MongoDB."
 featured: false
+date: "2026-06-29"
+updated: "2026-07-01"
 ---
 
 

@@ -4,97 +4,129 @@
       "title": "Git and Github",
       "slug": "git-and-github",
       "description": "Version control fundamentals, branching strategies, collaboration workflows, and best practices.",
-      "featured": false
+      "featured": false,
+      "date": "2026-06-28",
+      "updated": "2026-07-01"
     },
     {
       "title": "Javascript",
       "slug": "javascript",
       "description": "Deep dives into core concepts, asynchronous programming, and how JavaScript works under the hood.",
-      "featured": false
+      "featured": false,
+      "date": "2026-06-28",
+      "updated": "2026-07-01"
     },
     {
       "title": "Typescript",
       "slug": "typescript",
       "description": "Building safer, scalable JavaScript applications with static typing and modern language features.",
-      "featured": false
+      "featured": false,
+      "date": "2026-07-01",
+      "updated": "2026-07-08"
     },
     {
       "title": "Node.js",
       "slug": "node-js",
       "description": "Exploring server-side JavaScript, event-driven architecture, streams, and backend development.",
-      "featured": false
+      "featured": false,
+      "date": "2026-06-29",
+      "updated": "2026-07-01"
     },
     {
       "title": "Express.js",
       "slug": "express-js",
       "description": "Building secure, scalable REST APIs with middleware, routing, and backend best practices.",
-      "featured": false
+      "featured": false,
+      "date": "2026-06-29",
+      "updated": "2026-07-01"
     },
     {
       "title": "Json Web Token (JWT) ",
       "slug": "jwt",
       "description": "Understanding authentication, authorization, token-based security, and session management.",
-      "featured": false
+      "featured": false,
+      "date": "2026-06-29",
+      "updated": "2026-07-24"
     },
     {
       "title": "React.js",
       "slug": "react-js",
       "description": "Creating modern, component-driven user interfaces with React fundamentals and advanced patterns.",
-      "featured": false
+      "featured": false,
+      "date": "2026-06-29",
+      "updated": "2026-07-01"
     },
     {
       "title": "Recoil",
       "slug": "recoil",
       "description": "Managing global state in React with atoms, selectors, and predictable state updates.",
-      "featured": false
+      "featured": false,
+      "date": "2026-06-29",
+      "updated": "2026-07-01"
     },
     {
       "title": "Next.js",
       "slug": "next-js",
       "description": "Building production-ready React applications with server-side rendering, routing, data fetching, and performance optimizations.",
-      "featured": false
+      "featured": false,
+      "date": "2026-07-13",
+      "updated": "2026-07-13"
     },
     {
       "title": "MongoDB",
       "slug": "mongodb",
       "description": "Schema design, indexing, queries, aggregation, and performance optimization in MongoDB.",
-      "featured": false
+      "featured": false,
+      "date": "2026-06-29",
+      "updated": "2026-07-01"
     },
     {
       "title": "SQL",
       "slug": "sql",
       "description": "Mastering relational databases through efficient queries, schema design, joins, indexing, and optimization.",
-      "featured": false
+      "featured": false,
+      "date": "2026-07-02",
+      "updated": "2026-07-02"
     },
     {
       "title": "PostgreSQL",
       "slug": "postgresql",
       "description": "Integrating PostgreSQL with Node.js to build reliable, performant applications using relational data, transactions, and efficient queries.",
-      "featured": false
+      "featured": false,
+      "date": "2026-07-02",
+      "updated": "2026-07-02"
     },
     {
       "title": "Prisma (ORM)",
       "slug": "prisma-orm",
       "description": "Simplifying database access in Node.js with type-safe queries, schema modeling, migrations, and an intuitive developer experience.",
-      "featured": false
+      "featured": false,
+      "date": "2026-07-03",
+      "updated": "2026-07-10"
     },
     {
       "title": "AWS",
       "slug": "aws",
       "description": "Learning the core AWS services used to deploy, scale, secure, and operate modern cloud applications.",
-      "featured": false
+      "featured": false,
+      "date": "2026-07-13",
+      "updated": "2026-07-13"
     },
     {
       "title": "CI/CD",
       "slug": "ci-cd-pipeline",
       "description": "A deep dive into Continuous Integration (CI) and Continuous Deployment/Delivery (CD), covering automated builds, testing, deployment pipelines, GitHub Actions, artifacts, caching, runners, and production-ready CI/CD workflows.",
-      "featured": false
+      "featured": false,
+      "date": "2026-07-26",
+      "updated": "2026-07-27"
     },
     {
       "title": "Docker",
       "slug": "docker",
       "description": "Everything a developer needs to understand Docker—from local development environments to production deployments.",
-      "featured": false
+      "featured": false,
+      "date": "2026-07-15",
+      "updated": "2026-07-15"
     }
   ],
   "articles": [
@@ -102,61 +134,81 @@
       "title": " Vercel Under the Hood: Why Framework Auto-Detection Breaks Production Apps",
       "slug": "vercel-under-the-hood",
       "description": "A technical deep dive into Vercel's request pipeline, vercel.json configurations, and fixing silent build overrides, page refresh 404s, and broken social cards.",
-      "featured": true
+      "featured": true,
+      "date": "2026-07-15",
+      "updated": "2026-07-15"
     },
     {
       "title": "Continuous Evaluation for LLMs: The Missing CI/CD Layer",
       "slug": "continuous-evaluation-for-llm",
       "description": "A guide on building a production-grade Continuous Evaluation (CE) system for Large Language Models.",
-      "featured": true
+      "featured": true,
+      "date": "2026-08-08",
+      "updated": "2026-08-08"
     },
     {
       "title": "Cut LLM Token Costs Without Losing Accuracy",
       "slug": "cut-llm-token-costs-without-losing-accuracy",
       "description": "Learn how to scope each LLM call's context to its job, price the options with free token counts, and prove accuracy held before you ship.",
-      "featured": false
+      "featured": false,
+      "date": "2026-11-27",
+      "updated": "2026-11-27"
     },
     {
       "title": "DNS Delegation Done Right: Why You Should Not Mix Authoritative Nameservers",
       "slug": "dns-delegation-registrar-vs-dns-provider",
       "description": "A deep dive into DNS delegation, covering how registrars, TLDs, authoritative nameservers, recursive resolvers, caching, and TTLs work.",
-      "featured": false
+      "featured": false,
+      "date": "2026-08-18",
+      "updated": "2026-08-18"
     },
     {
       "title": "Find the LLM Calls That Are Eating Your Budget",
       "slug": "per-call-llm-cost-attribution",
       "description": "Learn what to record for every LLM call and how to show it, so a run's cost points at the call to fix instead of hiding it in a total.",
-      "featured": false
+      "featured": false,
+      "date": "2026-11-27",
+      "updated": "2026-11-27"
     },
     {
       "title": "How I Built a Lightning-Fast Headless CMS Using Notion, Node.js, and React",
       "slug": "cms-using-notion-node-and-react",
       "description": "Why pay for a headless CMS when you can write in Notion and compile directly to local static assets?",
-      "featured": true
+      "featured": true,
+      "date": "2026-06-29",
+      "updated": "2026-06-29"
     },
     {
       "title": "How to Ship API Changes Without Breaking Old App Versions",
       "slug": "ship-api-changes-without-breaking-old-app-versions",
       "description": "Learn which API changes break installed app builds, how to serve old and new builds side by side, and how to force an update without locking anyone out.",
-      "featured": false
+      "featured": false,
+      "date": "2026-11-27",
+      "updated": "2026-11-27"
     },
     {
       "title": "Rate Limiting: From Simple In-Memory Code to Distributed Production Systems",
       "slug": "understanding-rate-limiting",
       "description": "Local code vs. Production reality. In-memory rate limiting is fast, free, and super easy to build—until multi-instance servers, Vercel serverless cold starts, and round-robin load balancers wipe your state.",
-      "featured": true
+      "featured": true,
+      "date": "2026-07-22",
+      "updated": "2026-07-22"
     },
     {
       "title": "The Hidden Layer of WebSockets: Understanding Frames",
       "slug": "websocket-frames",
       "description": "A deep dive into WebSocket frames, message boundaries, fragmentation, the FIN bit, opcodes, control frames, client masking, and the relationship between WebSocket frames and TCP segments.",
-      "featured": true
+      "featured": true,
+      "date": "2026-07-27",
+      "updated": "2026-07-27"
     },
     {
       "title": "Why Does ENV Exist in a Dockerfile If We Already Have .env?",
       "slug": "why-does-env-exist-in-dockerfile",
       "description": "Learn the difference between Docker's ENV instruction and a .env file, when to use each, and how to manage environment variables and secrets using Docker best practices.",
-      "featured": false
+      "featured": false,
+      "date": "2026-07-13",
+      "updated": "2026-07-13"
     }
   ]
 }

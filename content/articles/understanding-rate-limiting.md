@@ -3,6 +3,8 @@ title: "Rate Limiting: From Simple In-Memory Code to Distributed Production Syst
 slug: "understanding-rate-limiting"
 description: "Local code vs. Production reality. In-memory rate limiting is fast, free, and super easy to build—until multi-instance servers, Vercel serverless cold starts, and round-robin load balancers wipe your state."
 featured: true
+date: "2026-07-22"
+updated: "2026-07-22"
 ---
 
 

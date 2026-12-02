@@ -3,6 +3,8 @@ title: "The Hidden Layer of WebSockets: Understanding Frames"
 slug: "websocket-frames"
 description: "A deep dive into WebSocket frames, message boundaries, fragmentation, the FIN bit, opcodes, control frames, client masking, and the relationship between WebSocket frames and TCP segments."
 featured: true
+date: "2026-07-27"
+updated: "2026-07-27"
 ---
 
 

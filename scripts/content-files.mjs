@@ -32,6 +32,18 @@ export function readContentFile(file) {
   return { data: parsed.data || {}, content: parsed.content };
 }
 
+/**
+ * A front matter day ("2026-07-22") as that string, or null when it isn't one.
+ * YAML reads an unquoted day as a Date at midnight UTC, which is turned back into the same day.
+ */
+export function dayOf(value) {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString().slice(0, 10);
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  // A day that doesn't exist, such as 2026-02-30, doesn't come back the same.
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : null;
+}
+
 /** Who wrote a file, read from its front matter. */
 export function ownerOf(data) {
   if (data && data.source === "local") return { kind: "local" };

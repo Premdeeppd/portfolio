@@ -2,7 +2,8 @@
 //
 // The index lists every file in content/articles and content/notes, whoever
 // wrote it, so a post added by hand stays listed when the Notion sync runs.
-// It also checks the content: front matter, slugs and images.
+// It also checks the content: front matter, slugs, dates, images and the
+// redirects in content/redirects.json.
 //
 //   node scripts/content-index.mjs           check the content, then write the index
 //   node scripts/content-index.mjs --check   check, and fail if the index is out of date
@@ -12,7 +13,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { CONTENT_TYPES, imageRefs, listContentFiles, readContentFile } from "./content-files.mjs";
+import { CONTENT_TYPES, dayOf, imageRefs, listContentFiles, readContentFile } from "./content-files.mjs";
+import { REDIRECTS_FILE, readRedirects, redirectProblems } from "./content-redirects.mjs";
 
 // The slugs the Notion sync makes: lowercase words of letters, digits and underscores, joined by hyphens.
 const SLUG = /^[a-z0-9_]+(?:-[a-z0-9_]+)*$/;
@@ -103,6 +105,14 @@ export function buildIndex(root) {
       if (data.featured !== undefined && typeof data.featured !== "boolean") {
         problems.push(`${rel}: featured must be true or false`);
       }
+      // `date` is the day the post was first published; `updated`, the day of its last real change.
+      // The sitemap and the post's structured data report them to search engines.
+      const date = dayOf(data.date);
+      const updated = data.updated === undefined ? date : dayOf(data.updated);
+      if (!date) problems.push(`${rel}: needs a date, the day it was first published, written YYYY-MM-DD`);
+      if (data.updated !== undefined && (!updated || (date && updated < date))) {
+        problems.push(`${rel}: updated must be a day written YYYY-MM-DD, no earlier than its date`);
+      }
       for (const ref of imageRefs(content)) {
         if (!fs.existsSync(path.join(root, "public", ref))) problems.push(`${rel}: shows ${ref}, which isn't in public/`);
       }
@@ -114,9 +124,22 @@ export function buildIndex(root) {
         slug: data.slug,
         description: typeof data.description === "string" ? data.description.trim() : data.description,
         featured: data.featured === true,
+        date,
+        updated,
       });
     }
     index[type] = sortEntries(type, entries);
+  }
+
+  let redirects;
+  try {
+    redirects = readRedirects(root);
+  } catch (err) {
+    problems.push(`${REDIRECTS_FILE}: can't be read (${String(err.message).split("\n")[0]})`);
+  }
+  if (redirects) {
+    const postUrls = new Set(CONTENT_TYPES.flatMap((type) => index[type].map((entry) => `/${type}/${entry.slug}`)));
+    problems.push(...redirectProblems(redirects, postUrls));
   }
   return { index, problems };
 }

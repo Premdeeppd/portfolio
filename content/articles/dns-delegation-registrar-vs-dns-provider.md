@@ -3,6 +3,8 @@ title: "DNS Delegation Done Right: Why You Should Not Mix Authoritative Nameserv
 slug: "dns-delegation-registrar-vs-dns-provider"
 description: "A deep dive into DNS delegation, covering how registrars, TLDs, authoritative nameservers, recursive resolvers, caching, and TTLs work."
 featured: false
+date: "2026-08-18"
+updated: "2026-08-18"
 ---
 
 

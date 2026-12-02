@@ -3,6 +3,8 @@ title: "Express.js"
 slug: "express-js"
 description: "Building secure, scalable REST APIs with middleware, routing, and backend best practices."
 featured: false
+date: "2026-06-29"
+updated: "2026-07-01"
 ---
 
 

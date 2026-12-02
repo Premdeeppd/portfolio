@@ -3,6 +3,8 @@ title: "How I Built a Lightning-Fast Headless CMS Using Notion, Node.js, and Rea
 slug: "cms-using-notion-node-and-react"
 description: "Why pay for a headless CMS when you can write in Notion and compile directly to local static assets?"
 featured: true
+date: "2026-06-29"
+updated: "2026-06-29"
 ---
 
 
